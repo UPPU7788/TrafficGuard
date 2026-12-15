@@ -12,6 +12,7 @@ import {
   Pie,
   Cell,
 } from 'recharts';
+import { toast } from 'sonner';
 import DashboardLayout from '../../layouts/DashboardLayout';
 import LoadingSkeleton from '../../components/LoadingSkeleton';
 import api from '../../services/api';
@@ -29,6 +30,9 @@ export default function FinanceReportsPage() {
       .then(([p, a]) => {
         setPayments(p.data.payments || []);
         setAnalytics(a.data);
+      })
+      .catch((err) => {
+        toast.error(err.response?.data?.message || 'Unable to load financial reports.');
       })
       .finally(() => setLoading(false));
   }, []);
@@ -67,7 +71,7 @@ export default function FinanceReportsPage() {
   const methodData = Object.entries(methodMap).map(([name, value]) => ({ name, value }));
 
   return (
-    <DashboardLayout title="Revenue & Financial Reports" subtitle="Generate downloadable simulated revenue summaries">
+    <DashboardLayout title="Revenue & Financial Reports" subtitle="Generate downloadable Razorpay test-mode revenue summaries">
       <div className="mb-5 flex justify-end">
         <button type="button" onClick={exportCsv} className="btn-primary">
           <Download className="h-4 w-4" /> Export Financial CSV

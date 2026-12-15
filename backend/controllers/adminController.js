@@ -10,17 +10,30 @@ const Dispute = require('../models/Dispute');
 const Refund = require('../models/Refund');
 const SystemSetting = require('../models/SystemSetting');
 const AuditLog = require('../models/AuditLog');
+const Notification = require('../models/Notification');
 const { logAudit } = require('../services/auditService');
 const { sendEmailNotification, isSmtpConfigured } = require('../services/emailService');
 const crypto = require('crypto');
 const dayjs = require('dayjs');
 
 const STAFF_ROLES = ['officer', 'supervisor', 'finance', 'admin'];
+const ALLOWED_USER_ROLES = ['citizen', 'officer', 'supervisor', 'finance', 'admin'];
 const STAFF_PREFIX_MAP = {
   officer: 'TG-OFF',
   supervisor: 'TG-SUP',
   finance: 'TG-FIN',
   admin: 'TG-ADM',
+};
+
+const handleWriteError = (res, error, duplicateMessage = 'Duplicate record already exists.') => {
+  if (error?.code === 11000) {
+    return res.status(400).json({ success: false, message: duplicateMessage });
+  }
+  if (error?.name === 'ValidationError') {
+    const firstMsg = Object.values(error.errors || {})[0]?.message || error.message;
+    return res.status(400).json({ success: false, message: firstMsg });
+  }
+  return res.status(500).json({ success: false, message: error.message });
 };
 
 const generateUniqueStaffId = async (role) => {
@@ -434,17 +447,34 @@ exports.getUsers = async (req, res) => {
 exports.createUser = async (req, res) => {
   try {
     const { name, email, password, phone, role, region, badgeNumber, city, state, address } = req.body;
-    const existing = await User.findOne({ email: email.toLowerCase().trim() });
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    const normalizedPhone = String(phone || '').trim();
+    const targetRole = role || 'citizen';
+
+    if (!name || !normalizedEmail || !normalizedPhone) {
+      return res.status(400).json({ success: false, message: 'Name, email, and phone are required.' });
+    }
+    if (!ALLOWED_USER_ROLES.includes(targetRole)) {
+      return res.status(400).json({ success: false, message: 'Invalid user role specified.' });
+    }
+
+    const existing = await User.findOne({
+      $or: [{ email: normalizedEmail }, { phone: normalizedPhone }],
+    });
     if (existing) {
-      return res.status(400).json({ success: false, message: 'Email already exists.' });
+      const msg =
+        existing.email === normalizedEmail
+          ? 'Email already exists.'
+          : 'Mobile number is already registered to another user.';
+      return res.status(400).json({ success: false, message: msg });
     }
 
     const user = await User.create({
-      name,
-      email: email.toLowerCase().trim(),
+      name: String(name).trim(),
+      email: normalizedEmail,
       password: password || 'Password@123',
-      phone,
-      role: role || 'citizen',
+      phone: normalizedPhone,
+      role: targetRole,
       region: region || null,
       badgeNumber: badgeNumber || '',
       city: city || '',
@@ -459,7 +489,7 @@ exports.createUser = async (req, res) => {
       user: populated,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return handleWriteError(res, error, 'User with this email or mobile number already exists.');
   }
 };
 
@@ -471,8 +501,23 @@ exports.updateUser = async (req, res) => {
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
 
-    if (name !== undefined) user.name = name;
-    if (phone !== undefined) user.phone = phone;
+    if (role !== undefined && !ALLOWED_USER_ROLES.includes(role)) {
+      return res.status(400).json({ success: false, message: 'Invalid user role specified.' });
+    }
+
+    if (phone !== undefined) {
+      const normalizedPhone = String(phone).trim();
+      const dupPhone = await User.findOne({ phone: normalizedPhone, _id: { $ne: user._id } });
+      if (dupPhone) {
+        return res.status(400).json({
+          success: false,
+          message: 'Mobile number is already registered to another user.',
+        });
+      }
+      user.phone = normalizedPhone;
+    }
+
+    if (name !== undefined) user.name = String(name).trim();
     if (role !== undefined) user.role = role;
     if (region !== undefined) user.region = region || null;
     if (badgeNumber !== undefined) user.badgeNumber = badgeNumber;
@@ -485,7 +530,7 @@ exports.updateUser = async (req, res) => {
     const populated = await User.findById(user._id).populate('region', 'name code district state');
     res.json({ success: true, message: 'User updated successfully.', user: populated });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return handleWriteError(res, error, 'Duplicate email, phone, or badge number.');
   }
 };
 
@@ -516,7 +561,7 @@ exports.createRegion = async (req, res) => {
     const region = await Region.create(req.body);
     res.status(201).json({ success: true, message: 'Region created.', region });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return handleWriteError(res, error, 'Region name or code already exists.');
   }
 };
 
@@ -529,7 +574,7 @@ exports.updateRegion = async (req, res) => {
     if (!region) return res.status(404).json({ success: false, message: 'Region not found.' });
     res.json({ success: true, message: 'Region updated.', region });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return handleWriteError(res, error, 'Region name or code already exists.');
   }
 };
 
@@ -557,7 +602,7 @@ exports.createCategory = async (req, res) => {
     const category = await ViolationCategory.create(req.body);
     res.status(201).json({ success: true, message: 'Violation category created.', category });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return handleWriteError(res, error, 'Violation category name or code already exists.');
   }
 };
 
@@ -570,7 +615,7 @@ exports.updateCategory = async (req, res) => {
     if (!category) return res.status(404).json({ success: false, message: 'Category not found.' });
     res.json({ success: true, message: 'Violation category updated.', category });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return handleWriteError(res, error, 'Violation category name or code already exists.');
   }
 };
 
@@ -770,23 +815,58 @@ exports.getAuditLogs = async (req, res) => {
 exports.assignReportOfficer = async (req, res) => {
   try {
     const { reportId, officerId } = req.body;
+    const [existingReport, officer] = await Promise.all([
+      ViolationReport.findById(reportId),
+      User.findById(officerId),
+    ]);
+
+    if (!existingReport) {
+      return res.status(404).json({ success: false, message: 'Violation report not found.' });
+    }
+    if (!officer) {
+      return res.status(404).json({ success: false, message: 'Officer account not found.' });
+    }
+    if (officer.role !== 'officer' || officer.isActive === false) {
+      return res.status(400).json({
+        success: false,
+        message: 'Selected user must be an active Traffic Officer.',
+      });
+    }
+
     const report = await ViolationReport.findByIdAndUpdate(
       reportId,
       {
-        assignedOfficer: officerId,
+        assignedOfficer: officer._id,
         $push: {
           statusHistory: {
             status: 'Assigned',
             changedBy: req.user._id,
             role: req.user.role,
-            remark: 'Report assigned to traffic officer by administrator.',
+            remark: `Report assigned to officer ${officer.name} (${officer.staffId || officer.badgeNumber || 'N/A'}).`,
           },
         },
       },
       { new: true }
     )
-      .populate('assignedOfficer', 'name badgeNumber email')
+      .populate('assignedOfficer', 'name badgeNumber staffId email')
       .populate('region', 'name district');
+
+    await Notification.create({
+      user: officer._id,
+      title: 'Violation Report Assigned',
+      message: `Report ${report.reportNumber} (${report.vehicleNumber}) has been assigned to you for review.`,
+      type: 'report',
+      link: '/officer/reports',
+    });
+
+    await logAudit({
+      req,
+      action: 'REPORT_OFFICER_ASSIGNED',
+      entityType: 'ViolationReport',
+      entityId: report._id,
+      entityRef: report.reportNumber,
+      details: `Assigned to ${officer.name} (${officer.email}).`,
+    });
 
     res.json({ success: true, message: 'Officer assigned to report.', report });
   } catch (error) {
@@ -809,14 +889,68 @@ exports.getSystemSettings = async (req, res) => {
 
 exports.updateSystemSettings = async (req, res) => {
   try {
+    const updates = {};
+    const {
+      platformName,
+      supportEmail,
+      supportPhone,
+      defaultDueDays,
+      defaultLateFeePerDay,
+      maxEvidenceFileSizeMB,
+      autoAssignOfficerByRegion,
+      maintenanceBanner,
+    } = req.body || {};
+
+    if (platformName !== undefined) updates.platformName = String(platformName).trim();
+    if (supportEmail !== undefined) updates.supportEmail = String(supportEmail).trim();
+    if (supportPhone !== undefined) updates.supportPhone = String(supportPhone).trim();
+    if (maintenanceBanner !== undefined) updates.maintenanceBanner = String(maintenanceBanner).trim();
+    if (autoAssignOfficerByRegion !== undefined) {
+      updates.autoAssignOfficerByRegion = Boolean(autoAssignOfficerByRegion);
+    }
+
+    if (defaultDueDays !== undefined) {
+      const val = Number(defaultDueDays);
+      if (!Number.isFinite(val) || val < 1 || val > 180) {
+        return res.status(400).json({ success: false, message: 'defaultDueDays must be between 1 and 180.' });
+      }
+      updates.defaultDueDays = Math.round(val);
+    }
+    if (defaultLateFeePerDay !== undefined) {
+      const val = Number(defaultLateFeePerDay);
+      if (!Number.isFinite(val) || val < 0 || val > 10000) {
+        return res.status(400).json({ success: false, message: 'defaultLateFeePerDay must be between 0 and 10000.' });
+      }
+      updates.defaultLateFeePerDay = val;
+    }
+    if (maxEvidenceFileSizeMB !== undefined) {
+      const val = Number(maxEvidenceFileSizeMB);
+      if (!Number.isFinite(val) || val < 1 || val > 100) {
+        return res.status(400).json({ success: false, message: 'maxEvidenceFileSizeMB must be between 1 and 100.' });
+      }
+      updates.maxEvidenceFileSizeMB = Math.round(val);
+    }
+
+    updates.updatedBy = req.user._id;
+
     const settings = await SystemSetting.findOneAndUpdate(
       { key: 'default' },
-      req.body,
-      { new: true, upsert: true }
+      { $set: updates },
+      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
     );
+
+    await logAudit({
+      req,
+      action: 'SYSTEM_SETTINGS_UPDATED',
+      entityType: 'SystemSetting',
+      entityId: settings._id,
+      entityRef: 'default',
+      details: `Updated fields: ${Object.keys(updates).filter((k) => k !== 'updatedBy').join(', ') || 'none'}.`,
+    });
+
     res.json({ success: true, message: 'System settings saved.', settings });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return handleWriteError(res, error, 'Unable to update system settings.');
   }
 };
 

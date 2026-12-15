@@ -996,4 +996,93 @@ describe('TrafficGuard Full-Stack API & Security Integration Suite', () => {
     });
     assert.equal(otpVerifyBlocked.status, 403);
   });
+
+  it('12. Phase 4 admin settings allowlisting, officer assignment guards, ObjectId validation & auth edge cases', async () => {
+    const mongoose = require('mongoose');
+    const fakeObjectId = new mongoose.Types.ObjectId().toString();
+
+    // 1. System settings allowlisting and bounds validation
+    const badSettings = await request(app)
+      .put('/api/admin/settings')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ defaultDueDays: 999 });
+    assert.equal(badSettings.status, 400);
+
+    const updatedSettings = await request(app)
+      .put('/api/admin/settings')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        platformName: 'TrafficGuard AP',
+        defaultDueDays: 21,
+        unexpectedInjectionKey: 'should-be-ignored',
+      });
+    assert.equal(updatedSettings.status, 200);
+    assert.equal(updatedSettings.body.settings.platformName, 'TrafficGuard AP');
+    assert.equal(updatedSettings.body.settings.defaultDueDays, 21);
+    assert.equal(updatedSettings.body.settings.unexpectedInjectionKey, undefined);
+
+    // 2. assignReportOfficer rejects non-officer user and non-existent IDs
+    const usersList = await request(app)
+      .get('/api/admin/users?role=citizen')
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(usersList.status, 200);
+    const citizenUserId = usersList.body.users[0]._id;
+
+    const assignCitizen = await request(app)
+      .post('/api/admin/assign-officer')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reportId: createdReportId, officerId: citizenUserId });
+    assert.equal(assignCitizen.status, 400);
+
+    const assignMissingReport = await request(app)
+      .post('/api/admin/assign-officer')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reportId: fakeObjectId, officerId: citizenUserId });
+    assert.equal(assignMissingReport.status, 404);
+
+    // 3. Malformed ObjectIds return 400 across admin, report, vehicle, and notification routes
+    const phase4BadIds = await Promise.all([
+      request(app).put('/api/admin/staff/bad-id').set('Authorization', `Bearer ${adminToken}`).send({ name: 'X' }),
+      request(app).patch('/api/admin/staff/bad-id/status').set('Authorization', `Bearer ${adminToken}`).send({ isActive: false }),
+      request(app).put('/api/admin/users/bad-id').set('Authorization', `Bearer ${adminToken}`).send({ name: 'X' }),
+      request(app).delete('/api/admin/regions/bad-id').set('Authorization', `Bearer ${adminToken}`),
+      request(app).delete('/api/admin/categories/bad-id').set('Authorization', `Bearer ${adminToken}`),
+      request(app).put('/api/admin/fine-schedules/bad-id').set('Authorization', `Bearer ${adminToken}`).send({ baseFineAmount: 500 }),
+      request(app).post('/api/admin/assign-officer').set('Authorization', `Bearer ${adminToken}`).send({ reportId: 'bad-id', officerId: 'bad-id' }),
+      request(app).get('/api/reports/bad-id').set('Authorization', `Bearer ${citizenToken}`),
+      request(app).put('/api/reports/bad-id/review').set('Authorization', `Bearer ${officerToken}`).send({ action: 'approve' }),
+      request(app).put('/api/vehicles/bad-id').set('Authorization', `Bearer ${citizenToken}`).send({ brand: 'Honda' }),
+      request(app).delete('/api/vehicles/bad-id').set('Authorization', `Bearer ${citizenToken}`),
+      request(app).put('/api/notifications/bad-id/read').set('Authorization', `Bearer ${citizenToken}`),
+      request(app).delete('/api/notifications/bad-id').set('Authorization', `Bearer ${citizenToken}`),
+    ]);
+    phase4BadIds.forEach((res, idx) => {
+      assert.equal(res.status, 400, `Expected 400 for Phase 4 malformed ID request index ${idx}, got ${res.status}`);
+    });
+
+    // 4. Auth edge cases: invalid credentials & non-media evidence rejection
+    const badLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ identifier: 'aarav.sharma@trafficguard.demo', password: 'WrongPassword!' });
+    assert.equal(badLogin.status, 401);
+
+    const invalidEvidence = await request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${citizenToken}`)
+      .field('vehicleNumber', 'AP09AB1234')
+      .field('vehicleType', 'Car')
+      .field('violationCategory', categoryId)
+      .field('violationDate', '2026-04-01')
+      .field('violationTime', '10:30')
+      .field('location', 'Vijayawada Benz Circle')
+      .field('state', 'Andhra Pradesh')
+      .field('district', 'NTR')
+      .field('region', regionId)
+      .field('description', 'Testing unsupported file upload rejection')
+      .attach('evidence', Buffer.from('plain text payload'), {
+        filename: 'not-media.txt',
+        contentType: 'text/plain',
+      });
+    assert.equal(invalidEvidence.status, 400);
+  });
 });

@@ -9,6 +9,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
+import { toast } from 'sonner';
 import DashboardLayout from '../../layouts/DashboardLayout';
 import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
@@ -28,6 +29,9 @@ export default function FinanceDashboard() {
         setPayments(p.data.payments || []);
         setRefunds(r.data.refunds || []);
         setAnalytics(a.data);
+      })
+      .catch((err) => {
+        toast.error(err.response?.data?.message || 'Unable to load finance dashboard data.');
       })
       .finally(() => setLoading(false));
   }, []);
@@ -49,7 +53,7 @@ export default function FinanceDashboard() {
   return (
     <DashboardLayout
       title="Finance & Revenue Dashboard"
-      subtitle="Monitor simulated challan collections, verify payments, and process approved refunds"
+      subtitle="Monitor Razorpay test-mode challan collections, verify payments, and process approved refunds"
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard

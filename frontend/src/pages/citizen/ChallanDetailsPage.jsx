@@ -207,7 +207,7 @@ export default function ChallanDetailsPage() {
 
           {successPayment && (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
-              <p className="font-bold">Payment Verified &amp; Settled (Simulated)</p>
+              <p className="font-bold">Payment Verified &amp; Settled (Razorpay Test Mode)</p>
               <p className="mt-1">
                 Transaction ID: <span className="font-bold">{successPayment.transactionId}</span> • Receipt:{' '}
                 <span className="font-bold">{successPayment.receiptNumber}</span> • Paid via{' '}

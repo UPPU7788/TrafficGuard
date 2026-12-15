@@ -455,7 +455,7 @@ export default function LandingPage() {
             {
               step: '03',
               title: 'Challan & Payment',
-              desc: 'Approved reports generate scheduled e-challans payable via simulated UPI, Card, or NetBanking.',
+              desc: 'Approved reports generate scheduled e-challans payable via Razorpay Test Mode (UPI, Card, or NetBanking).',
               icon: CreditCard,
             },
             {
@@ -495,7 +495,7 @@ export default function LandingPage() {
                   'Multi-Format Evidence Uploads',
                   'Regional Officer Routing',
                   'Automated Late Fee Calculation',
-                  'Simulated Payment & Receipts',
+                  'Razorpay Test Payments & Receipts',
                   'Supervisor Dispute Adjudication',
                 ].map((srv, idx) => (
                   <div key={idx} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3.5">
