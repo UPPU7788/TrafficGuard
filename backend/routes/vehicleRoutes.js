@@ -2,7 +2,7 @@ const express = require('express');
 const { body } = require('express-validator');
 const vehicleController = require('../controllers/vehicleController');
 const { protect, authorize } = require('../middleware/auth');
-const { validateRequest } = require('../middleware/validate');
+const { validateRequest, validateObjectIdParam } = require('../middleware/validate');
 
 const router = express.Router();
 
@@ -25,7 +25,7 @@ router.post(
   vehicleController.createVehicle
 );
 
-router.put('/:id', authorize('citizen', 'admin'), vehicleController.updateVehicle);
-router.delete('/:id', authorize('citizen', 'admin'), vehicleController.deleteVehicle);
+router.put('/:id', authorize('citizen', 'admin'), validateObjectIdParam('id', 'vehicle ID'), vehicleController.updateVehicle);
+router.delete('/:id', authorize('citizen', 'admin'), validateObjectIdParam('id', 'vehicle ID'), vehicleController.deleteVehicle);
 
 module.exports = router;

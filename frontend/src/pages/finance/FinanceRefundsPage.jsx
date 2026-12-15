@@ -134,7 +134,7 @@ export default function FinanceRefundsPage({ mode = 'processing' }) {
               <textarea
                 rows={3}
                 className="input-field"
-                placeholder="e.g. Simulated NEFT/UPI reversal executed."
+                placeholder="e.g. Razorpay test-mode refund reversal processed."
                 value={financeRemarks}
                 onChange={(e) => setFinanceRemarks(e.target.value)}
               />
@@ -142,7 +142,7 @@ export default function FinanceRefundsPage({ mode = 'processing' }) {
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setSelected(null)} className="btn-secondary">Cancel</button>
               <button type="submit" disabled={processing} className="btn-success">
-                {processing ? 'Processing...' : `Confirm Simulated Refund (${formatCurrency(selected.amount)})`}
+                {processing ? 'Processing...' : `Confirm Test-Mode Refund (${formatCurrency(selected.amount)})`}
               </button>
             </div>
           </form>

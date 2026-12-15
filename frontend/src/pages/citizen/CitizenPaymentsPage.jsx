@@ -52,7 +52,7 @@ export default function CitizenPaymentsPage() {
   };
 
   return (
-    <DashboardLayout title="Payment History & Receipts" subtitle="View simulated fine transactions and download receipts">
+    <DashboardLayout title="Payment History & Receipts" subtitle="View verified Razorpay test-mode transactions and download receipts">
       <Breadcrumbs
         items={[
           { label: 'Citizen Dashboard', to: '/citizen/dashboard' },
@@ -154,7 +154,7 @@ export default function CitizenPaymentsPage() {
             <div className="rounded-xl bg-[#14213D] p-4 text-white flex justify-between items-center">
               <div>
                 <p className="font-bold text-sm">TrafficGuard Official Payment Receipt</p>
-                <p className="text-[11px] text-slate-300">Academic Simulated Transaction</p>
+                <p className="text-[11px] text-slate-300">Academic Razorpay Test-Mode Receipt</p>
               </div>
               <StatusBadge status={selectedReceipt.status} />
             </div>

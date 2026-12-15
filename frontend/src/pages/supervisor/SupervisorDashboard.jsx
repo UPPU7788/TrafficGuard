@@ -10,6 +10,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
+import { toast } from 'sonner';
 import DashboardLayout from '../../layouts/DashboardLayout';
 import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
@@ -39,6 +40,9 @@ export default function SupervisorDashboard() {
         setRefunds(rf.data.refunds || []);
         setOfficers(op.data.performance || []);
         setChallans(ch.data.challans || []);
+      })
+      .catch((err) => {
+        toast.error(err.response?.data?.message || 'Unable to load supervisor dashboard data.');
       })
       .finally(() => setLoading(false));
   }, []);

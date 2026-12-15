@@ -10,6 +10,7 @@ import {
   IndianRupee,
 } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
+import { toast } from 'sonner';
 import DashboardLayout from '../../layouts/DashboardLayout';
 import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
@@ -29,6 +30,9 @@ export default function OfficerDashboard() {
       .then(([rRes, cRes]) => {
         setReports(rRes.data.reports || []);
         setChallans(cRes.data.challans || []);
+      })
+      .catch((err) => {
+        toast.error(err.response?.data?.message || 'Unable to load officer dashboard data.');
       })
       .finally(() => setLoading(false));
   }, []);

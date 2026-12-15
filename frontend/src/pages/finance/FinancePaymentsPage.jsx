@@ -44,7 +44,7 @@ export default function FinancePaymentsPage() {
   };
 
   return (
-    <DashboardLayout title="Payment Records & Verification" subtitle="Inspect and verify simulated challan transactions">
+    <DashboardLayout title="Payment Records & Verification" subtitle="Inspect and verify Razorpay test-mode challan transactions">
       <div className="mb-5 flex flex-wrap items-center justify-end gap-3">
         <button
           type="button"
@@ -166,7 +166,7 @@ export default function FinancePaymentsPage() {
                 onClick={() => handleVerify(selected._id)}
                 className="btn-success w-full"
               >
-                <ShieldCheck className="h-4 w-4" /> Verify Simulated Transaction
+                <ShieldCheck className="h-4 w-4" /> Verify Payment Record
               </button>
             )}
           </div>

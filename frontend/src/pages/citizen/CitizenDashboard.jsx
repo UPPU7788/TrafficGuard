@@ -27,6 +27,7 @@ import {
   CartesianGrid,
 } from 'recharts';
 import dayjs from 'dayjs';
+import { toast } from 'sonner';
 import DashboardLayout from '../../layouts/DashboardLayout';
 import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
@@ -54,6 +55,9 @@ export default function CitizenDashboard() {
         setReports(repRes.data.reports || []);
         setChallans(chRes.data.challans || []);
         setNotifications(notRes.data.notifications || []);
+      })
+      .catch((err) => {
+        toast.error(err.response?.data?.message || 'Unable to load citizen dashboard summary.');
       })
       .finally(() => setLoading(false));
   }, []);

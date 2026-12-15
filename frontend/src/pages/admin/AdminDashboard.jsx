@@ -29,6 +29,7 @@ import {
   Pie,
   Cell,
 } from 'recharts';
+import { toast } from 'sonner';
 import DashboardLayout from '../../layouts/DashboardLayout';
 import StatCard from '../../components/StatCard';
 import LoadingSkeleton from '../../components/LoadingSkeleton';
@@ -45,6 +46,9 @@ export default function AdminDashboard() {
     api
       .get('/admin/analytics')
       .then((res) => setData(res.data))
+      .catch((err) => {
+        toast.error(err.response?.data?.message || 'Unable to load admin analytics.');
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -76,7 +80,7 @@ export default function AdminDashboard() {
         <StatCard title="Paid Fines" value={s.paidChallans || 0} icon={CreditCard} tone="green" />
         <StatCard title="Unpaid Fines" value={s.unpaidChallans || 0} icon={AlertCircle} tone="red" />
         <StatCard
-          title="Simulated Collections"
+          title="Test-Mode Collections"
           value={formatCurrency(s.totalCollections || 0)}
           icon={IndianRupee}
           tone="green"
