@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Builds
+frontend/dist/
+client/dist/
+
+# Environment & Secret Files (never commit secrets to GitHub)
+.env
+**/.env
+.env.*
+**/.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.secret
+.secret*
+secrets/
+
+# Local temporary uploads, binaries & logs
+backend/uploads/tmp-ai/
+backend/.mongodb-binaries/
+*.log

@@ -1,0 +1,111 @@
+{
+  "info": {
+    "name": "TrafficGuard MERN + AI API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Complete REST API collection for TrafficGuard Traffic Violation, Fine & Challan Management System."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "aiUrl", "value": "http://localhost:5000/api/ai" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth - Login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"identifier\": \"aarav.sharma@trafficguard.demo\",\n  \"password\": \"Password@123\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Auth - Request Mobile OTP",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/request-otp",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"phone\": \"9876543210\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Public - Landing Stats & Fine Schedules",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/public/landing"
+      }
+    },
+    {
+      "name": "Public - Challan Lookup",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/public/challan-lookup?query=CHL-2026-200002"
+      }
+    },
+    {
+      "name": "Vehicles - List My Vehicles",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/vehicles"
+      }
+    },
+    {
+      "name": "Reports - List Reports",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/reports?page=1&limit=10"
+      }
+    },
+    {
+      "name": "Challans - List Challans",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/challans"
+      }
+    },
+    {
+      "name": "Payments - Create Razorpay Test Order",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/payments/create-order",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"challanId\": \"<CHALLAN_OBJECT_ID>\",\n  \"paymentMethod\": \"Razorpay\"\n}"
+        }
+      }
+    },
+    {
+      "name": "AI - Chatbot Assistant",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/ai/chat",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message\": \"How do I pay my challan?\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Admin - Audit Logs",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/admin/audit-logs?page=1&limit=20"
+      }
+    }
+  ]
+}

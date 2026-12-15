@@ -1,0 +1,16 @@
+{
+  "name": "TrafficGuard — Traffic Violation & E-Challan System",
+  "short_name": "TrafficGuard",
+  "description": "Intelligent Traffic Violation Registration, Fine and Challan Management Web Application",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4F7FB",
+  "theme_color": "#14213D",
+  "icons": [
+    {
+      "src": "/trafficguard-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
