@@ -39,7 +39,7 @@ export default function FinanceRefundsPage({ mode = 'processing' }) {
     setProcessing(true);
     try {
       await api.put(`/refunds/${selected._id}/process`, { financeRemarks });
-      toast.success('Simulated refund processed and challan updated!');
+      toast.success('Refund processed and challan updated!');
       setSelected(null);
       setFinanceRemarks('');
       loadRefunds();
