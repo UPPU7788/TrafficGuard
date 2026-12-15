@@ -893,4 +893,107 @@ describe('TrafficGuard Full-Stack API & Security Integration Suite', () => {
     delete process.env.RAZORPAY_KEY_ID;
     delete process.env.RAZORPAY_KEY_SECRET;
   });
+
+  it('enforces officer regional challan access, ObjectId route validation, OTP active check, and duplicate phone guard', async () => {
+    // 1. Out-of-region officer blocked from viewing, downloading PDF, or generating challan in another region
+    const landingRes = await request(app).get('/api/public/landing');
+    assert.equal(landingRes.status, 200);
+    const otherRegion = landingRes.body.regions.find((r) => r._id !== regionId);
+    assert.ok(otherRegion, 'Expected at least two seeded regions');
+
+    const otherOffInvite = await request(app)
+      .post('/api/admin/staff')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'OutOfRegion Officer',
+        email: 'out.officer@trafficguard.demo',
+        phone: '9123400099',
+        department: 'Traffic Enforcement',
+        designation: 'Sub-Inspector',
+        role: 'officer',
+        region: otherRegion._id,
+      });
+    assert.equal(otherOffInvite.status, 201);
+    const setupUrl = otherOffInvite.body.invitation?.setupUrlPreview;
+    assert.ok(setupUrl);
+    const outTokenParam = new URL(setupUrl).searchParams.get('token');
+    const outSetup = await request(app).post('/api/auth/setup-password').send({
+      email: 'out.officer@trafficguard.demo',
+      token: outTokenParam,
+      password: 'Password@123',
+      confirmPassword: 'Password@123',
+    });
+    assert.equal(outSetup.status, 200);
+
+    const outLogin = await request(app).post('/api/auth/login').send({
+      identifier: 'out.officer@trafficguard.demo',
+      password: 'Password@123',
+      portal: 'officer',
+    });
+    assert.equal(outLogin.status, 200);
+    const outOfficerToken = outLogin.body.token;
+
+    // Cannot create challan for approved report in another region
+    const crossCreate = await request(app)
+      .post('/api/challans')
+      .set('Authorization', `Bearer ${outOfficerToken}`)
+      .send({ reportId: createdReportId });
+    assert.equal(crossCreate.status, 403);
+
+    // Cannot view or download challan PDF from another region
+    const crossGet = await request(app)
+      .get(`/api/challans/${createdChallanId}`)
+      .set('Authorization', `Bearer ${outOfficerToken}`);
+    assert.equal(crossGet.status, 403);
+
+    const crossPdf = await request(app)
+      .get(`/api/challans/${createdChallanId}/pdf`)
+      .set('Authorization', `Bearer ${outOfficerToken}`);
+    assert.equal(crossPdf.status, 403);
+
+    // 2. Malformed MongoDB IDs must return 400 cleanly across challan, payment, dispute, refund routes
+    const badIds = await Promise.all([
+      request(app).get('/api/challans/not-a-mongo-id').set('Authorization', `Bearer ${adminToken}`),
+      request(app).get('/api/challans/not-a-mongo-id/pdf').set('Authorization', `Bearer ${adminToken}`),
+      request(app).post('/api/challans').set('Authorization', `Bearer ${officerToken}`).send({ reportId: 'bad-id' }),
+      request(app).get('/api/payments/bad-id').set('Authorization', `Bearer ${adminToken}`),
+      request(app).get('/api/payments/bad-id/receipt-pdf').set('Authorization', `Bearer ${adminToken}`),
+      request(app).post('/api/payments/create-order').set('Authorization', `Bearer ${citizenToken}`).send({ challanId: 'bad-id' }),
+      request(app).put('/api/payments/bad-id/verify').set('Authorization', `Bearer ${financeToken}`),
+      request(app).post('/api/disputes').set('Authorization', `Bearer ${citizenToken}`).field('challanId', 'bad-id').field('reason', 'x').field('explanation', 'y'),
+      request(app).put('/api/disputes/bad-id/review').set('Authorization', `Bearer ${supervisorToken}`).send({ action: 'approve', supervisorRemarks: 'ok' }),
+      request(app).post('/api/refunds').set('Authorization', `Bearer ${citizenToken}`).send({ paymentId: 'bad-id', reason: 'test' }),
+      request(app).put('/api/refunds/bad-id/supervisor-review').set('Authorization', `Bearer ${supervisorToken}`).send({ action: 'approve' }),
+      request(app).put('/api/refunds/bad-id/process').set('Authorization', `Bearer ${financeToken}`),
+    ]);
+    badIds.forEach((res, idx) => {
+      assert.equal(res.status, 400, `Expected 400 for malformed ID request index ${idx}, got ${res.status}`);
+    });
+
+    // 3. Duplicate phone number blocked cleanly (400) in profile update
+    const dupPhoneProfile = await request(app)
+      .put('/api/auth/profile')
+      .set('Authorization', `Bearer ${citizenToken}`)
+      .send({ phone: '9123400099' });
+    assert.equal(dupPhoneProfile.status, 400);
+
+    // 4. Deactivated user blocked during OTP verification (403)
+    const otpReq = await request(app).post('/api/auth/request-otp').send({ phone: '9123400099' });
+    assert.equal(otpReq.status, 200);
+    const otpCode = otpReq.body.demoOtpPreview;
+    assert.ok(otpCode);
+
+    const deact = await request(app)
+      .patch(`/api/admin/staff/${otherOffInvite.body.staff._id}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ isActive: false });
+    assert.equal(deact.status, 200);
+
+    const otpVerifyBlocked = await request(app).post('/api/auth/verify-otp').send({
+      phone: '9123400099',
+      otp: otpCode,
+      portal: 'officer',
+    });
+    assert.equal(otpVerifyBlocked.status, 403);
+  });
 });

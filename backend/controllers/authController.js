@@ -299,6 +299,13 @@ exports.verifyOtpLogin = async (req, res) => {
       });
     }
 
+    if (!user.isActive) {
+      return res.status(403).json({
+        success: false,
+        message: 'Your account has been deactivated. Contact administrator.',
+      });
+    }
+
     const portalError = validatePortalAccess(user, req.body.portal);
     if (portalError) {
       return res.status(403).json({
@@ -351,7 +358,23 @@ exports.updateProfile = async (req, res) => {
     }
 
     if (name) user.name = name;
-    if (phone) user.phone = phone;
+    if (phone !== undefined) {
+      const normalizedPhone = String(phone).trim();
+      if (!normalizedPhone) {
+        return res.status(400).json({ success: false, message: 'Mobile number cannot be empty.' });
+      }
+      const existingPhoneUser = await User.findOne({
+        phone: normalizedPhone,
+        _id: { $ne: user._id },
+      });
+      if (existingPhoneUser) {
+        return res.status(400).json({
+          success: false,
+          message: 'This mobile number is already registered to another account.',
+        });
+      }
+      user.phone = normalizedPhone;
+    }
     if (address !== undefined) user.address = address;
     if (city !== undefined) user.city = city;
     if (district !== undefined) user.district = district;
