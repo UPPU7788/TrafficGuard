@@ -3,7 +3,7 @@ services:
     name: trafficguard-unified-app
     runtime: node
     plan: free
-    buildCommand: npm --prefix backend install && npm --prefix frontend install && npm --prefix frontend run build
+    buildCommand: npm --prefix backend install && npm --prefix frontend install --include=dev && npm --prefix frontend run build
     startCommand: npm --prefix backend start
     healthCheckPath: /api/health
     envVars:

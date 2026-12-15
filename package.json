@@ -4,8 +4,8 @@
   "private": true,
   "description": "Unified TrafficGuard Full-Stack Web Application (Combined React Frontend + Express/MongoDB Backend)",
   "scripts": {
-    "setup": "npm --prefix backend install && npm --prefix frontend install && npm run build",
-    "build": "npm --prefix frontend run build",
+    "setup": "npm --prefix backend install && npm --prefix frontend install --include=dev && npm --prefix frontend run build",
+    "build": "npm --prefix frontend install --include=dev && npm --prefix frontend run build",
     "start": "node scripts/start.js",
     "dev": "node scripts/dev.js",
     "seed": "npm --prefix backend run seed"
