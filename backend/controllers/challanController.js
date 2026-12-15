@@ -9,6 +9,20 @@ const { createNotification } = require('../services/notificationService');
 const { streamChallanPdf } = require('../services/pdfService');
 const { logAudit } = require('../services/auditService');
 
+const hasOfficerRegionAccess = (user, record) => {
+  if (!user || user.role !== 'officer') return true;
+  if (!record) return false;
+  const userRegionId = user.region?._id?.toString() || user.region?.toString();
+  const recordRegionId = record.region?._id?.toString() || record.region?.toString();
+  const ownerOfficerId =
+    record.assignedOfficer?._id?.toString() ||
+    record.assignedOfficer?.toString() ||
+    record.issuedBy?._id?.toString() ||
+    record.issuedBy?.toString();
+  if (ownerOfficerId && ownerOfficerId === user._id.toString()) return true;
+  return Boolean(userRegionId && recordRegionId && userRegionId === recordRegionId);
+};
+
 exports.createChallan = async (req, res) => {
   try {
     const { reportId, description, dueDaysOverride } = req.body;
@@ -16,6 +30,13 @@ exports.createChallan = async (req, res) => {
     const report = await ViolationReport.findById(reportId).populate('violationCategory');
     if (!report) {
       return res.status(404).json({ success: false, message: 'Violation report not found.' });
+    }
+
+    if (!hasOfficerRegionAccess(req.user, report)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Officers can only generate challans for reports assigned to their region.',
+      });
     }
 
     if (!['Approved', 'Validated'].includes(report.status)) {
@@ -283,6 +304,13 @@ exports.getChallanById = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Access denied.' });
     }
 
+    if (!hasOfficerRegionAccess(req.user, challan)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Officers can only view challans within their assigned region.',
+      });
+    }
+
     const [payments, disputes] = await Promise.all([
       Payment.find({ challan: challan._id }).sort({ createdAt: -1 }),
       Dispute.find({ challan: challan._id }).sort({ createdAt: -1 }),
@@ -325,6 +353,13 @@ exports.downloadChallanPdf = async (req, res) => {
       challan.citizen._id.toString() !== req.user._id.toString()
     ) {
       return res.status(403).json({ success: false, message: 'Access denied.' });
+    }
+
+    if (!hasOfficerRegionAccess(req.user, challan)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Officers can only download challans within their assigned region.',
+      });
     }
 
     const obj = challan.toObject();

@@ -1,4 +1,4 @@
-const { validationResult } = require('express-validator');
+const { validationResult, param } = require('express-validator');
 
 const validateRequest = (req, res, next) => {
   const errors = validationResult(req);
@@ -12,4 +12,9 @@ const validateRequest = (req, res, next) => {
   next();
 };
 
-module.exports = { validateRequest };
+const validateObjectIdParam = (paramName = 'id', label = 'record ID') => [
+  param(paramName).isMongoId().withMessage(`Invalid ${label} format.`),
+  validateRequest,
+];
+
+module.exports = { validateRequest, validateObjectIdParam };
